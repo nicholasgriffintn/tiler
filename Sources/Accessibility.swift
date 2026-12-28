@@ -1,6 +1,23 @@
 import ApplicationServices
 import Foundation
 
+enum AccessibilityRepair: LocalizedError {
+  case resetFailed
+
+  var errorDescription: String? {
+    "Couldn’t reset Tiler’s permission. Remove Tiler from Accessibility, then add this copy again."
+  }
+
+  static func resetProcess(for identifier: String?) throws -> Process {
+    // An omitted identifier would reset Accessibility for every app.
+    guard identifier == "local.nicholasgriffin.Tiler", let identifier else { throw resetFailed }
+    let process = Process()
+    process.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+    process.arguments = ["reset", "Accessibility", identifier]
+    return process
+  }
+}
+
 extension AXUIElement {
   func attribute(_ key: String) -> CFTypeRef? {
     var value: CFTypeRef?

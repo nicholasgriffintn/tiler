@@ -3,6 +3,15 @@ import Foundation
 @main
 struct TilerTests {
   static func main() {
+    // Inspect the request without executing it or changing any permissions.
+    for id in [nil, "", "another.app"] {
+      precondition((try? AccessibilityRepair.resetProcess(for: id)) == nil)
+    }
+    let id = "local.nicholasgriffin.Tiler"
+    let reset = try! AccessibilityRepair.resetProcess(for: id)
+    precondition(reset.arguments == ["reset", "Accessibility", id])
+    print("Passed Tiler-only Accessibility reset checks")
+
     let frame = CGRect(x: -1513, y: -200, width: 1513, height: 982)
     let visible = CGRect(x: -1513, y: -168, width: 1513, height: 900)
     let screen = Display(frame: frame, area: visible)

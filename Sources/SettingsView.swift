@@ -62,8 +62,9 @@ struct SettingsView: View {
   private var status: some View {
     HStack {
       if !controller.trusted {
-        Label("Allow Accessibility so Tiler can move and resize windows.", systemImage: "lock")
+        Label("Tiler needs Accessibility access.", systemImage: "lock")
         Spacer()
+        Button("Repair…", action: controller.repairAccess)
         Button("Open Accessibility…", action: controller.requestAccess)
       } else if controller.magnetRunning {
         Label(

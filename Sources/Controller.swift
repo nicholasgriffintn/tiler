@@ -1,4 +1,5 @@
 import AppKit
+@preconcurrency import ApplicationServices
 import Carbon
 import Combine
 import ServiceManagement
@@ -9,7 +10,6 @@ final class Controller: ObservableObject {
   private let hotKeys = HotKeys()
   private var monitor: Any?
   private var timer: Timer?
-  private var watchingSettings = false
 
   @Published private(set) var bindings = Bindings()
   @Published private(set) var active = Orientation.landscape
@@ -19,7 +19,7 @@ final class Controller: ObservableObject {
   @Published private(set) var recording: Action?
   @Published var editing = Orientation.landscape
   @Published var message: String?
-  @Published var login = SMAppService.mainApp.status == .enabled
+  @Published private(set) var login = SMAppService.mainApp.status == .enabled
   @Published var paused = UserDefaults.standard.bool(forKey: "paused") {
     didSet {
       UserDefaults.standard.set(paused, forKey: "paused")
@@ -55,19 +55,14 @@ final class Controller: ObservableObject {
       conflicts = []
     }
     timer?.invalidate()
-    if (watchingSettings && !trusted) || (ready && windows.mixedOrientations) {
+    // Grants can happen while both the menu and Settings are closed.
+    if !trusted || (ready && windows.mixedOrientations) {
       timer = Timer.scheduledTimer(withTimeInterval: ready ? 0.5 : 1, repeats: true) {
         [weak self] _ in
         MainActor.assumeIsolated { self?.refresh() }
       }
+      timer?.tolerance = 0.2
     }
-  }
-
-  func showSettings(_ visible: Bool) {
-    watchingSettings = visible
-    if !visible { cancelRecording() }
-    refresh(force: true)
-    editing = active
   }
 
   func perform(_ action: Action) {
@@ -82,8 +77,11 @@ final class Controller: ObservableObject {
   }
 
   func requestAccess() {
-    let prompt = "AXTrustedCheckOptionPrompt"
-    _ = AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary)
+    let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+    if AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary) {
+      refresh()
+      return
+    }
     if let url = URL(
       string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
     {
@@ -91,24 +89,72 @@ final class Controller: ObservableObject {
     }
   }
 
+  func repairAccess() {
+    refresh()
+    guard !trusted else { return }
+    let alert = NSAlert()
+    alert.messageText = "Reset Tiler’s Accessibility permission?"
+    alert.informativeText = """
+      If Tiler is already enabled, macOS may have saved permission for an older build. +      This resets only Tiler’s permission and reopens this copy. Enable Tiler when macOS asks.
+
+      \(Bundle.main.bundlePath)
+      """
+    alert.addButton(withTitle: "Reset and Reopen")
+    alert.addButton(withTitle: "Cancel")
+    NSApp.activate(ignoringOtherApps: true)
+    guard alert.runModal() == .alertFirstButtonReturn else { return }
+
+    Task {
+      do {
+        let reset = try AccessibilityRepair.resetProcess(for: Bundle.main.bundleIdentifier)
+        try reset.run()
+        reset.waitUntilExit()
+        guard reset.terminationStatus == 0 else {
+          throw AccessibilityRepair.resetFailed
+        }
+        let config = NSWorkspace.OpenConfiguration()
+        config.createsNewApplicationInstance = true
+        config.arguments = ["--request-access"]
+        let next = try await NSWorkspace.shared.openApplication(
+          at: Bundle.main.bundleURL, configuration: config)
+        if next.processIdentifier != ProcessInfo.processInfo.processIdentifier {
+          NSApp.terminate(nil)
+        } else {
+          requestAccess()
+        }
+      } catch {
+        NSAlert(error: error).runModal()
+      }
+    }
+  }
+
   func quitMagnet() {
     if magnet?.terminate() == false { message = "Quit Magnet from its menu bar icon." }
   }
 
+  func refreshLogin() {
+    let enabled = SMAppService.mainApp.status == .enabled
+    if login != enabled { login = enabled }
+  }
+
   func setLogin(_ enabled: Bool) {
+    let service = SMAppService.mainApp
+    defer { refreshLogin() }
     do {
       if enabled {
-        try SMAppService.mainApp.register()
-      } else {
-        try SMAppService.mainApp.unregister()
-      }
-      if SMAppService.mainApp.status == .requiresApproval {
-        SMAppService.openSystemSettingsLoginItems()
+        if service.status == .enabled { return }
+        if service.status != .requiresApproval { try service.register() }
+      } else if service.status == .enabled {
+        try service.unregister()
       }
     } catch {
-      message = error.localizedDescription
+      if service.status != .requiresApproval {
+        message = "Open at login: \(error.localizedDescription)"
+      }
     }
-    login = SMAppService.mainApp.status == .enabled
+    if enabled && service.status == .requiresApproval {
+      SMAppService.openSystemSettingsLoginItems()
+    }
   }
 
   func record(_ action: Action) {

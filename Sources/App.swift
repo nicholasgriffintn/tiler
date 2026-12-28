@@ -10,14 +10,15 @@ final class TilerApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowD
 
   static func main() {
     let app = NSApplication.shared
+    app.setActivationPolicy(.accessory)
     let delegate = TilerApp()
     app.delegate = delegate
     withExtendedLifetime(delegate) { app.run() }
   }
 
   func applicationDidFinishLaunching(_ notification: Notification) {
-    status.button?.image = NSImage(
-      systemSymbolName: "rectangle.split.2x1", accessibilityDescription: "Tiler")
+    status.autosaveName = "Tiler"
+    status.button?.image = Self.menuIcon()
     status.button?.toolTip = "Tiler"
     let menu = NSMenu()
     menu.delegate = self
@@ -33,9 +34,38 @@ final class TilerApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowD
         self, selector: #selector(refresh), name: event, object: nil)
     }
     refresh()
-    if !controller.trusted || controller.magnetRunning || !controller.conflicts.isEmpty {
-      openSettings()
+    let preferences = UserDefaults.standard
+    let firstLaunch = !preferences.bool(forKey: "completedSetup")
+    if firstLaunch {
+      controller.setLogin(true)
+      preferences.set(true, forKey: "completedSetup")
     }
+    if !controller.trusted && (firstLaunch || CommandLine.arguments.contains("--request-access")) {
+      controller.requestAccess()
+    }
+  }
+
+  // Match the three panes in the app icon and let macOS tint them for the menu bar.
+  private static func menuIcon() -> NSImage {
+    let image = NSImage(size: NSSize(width: 18, height: 16), flipped: false) { _ in
+      NSColor.black.setFill()
+      for rect in [
+        NSRect(x: 0, y: 1, width: 8, height: 14),
+        NSRect(x: 10, y: 9, width: 8, height: 6),
+        NSRect(x: 10, y: 1, width: 8, height: 6),
+      ] {
+        NSBezierPath(roundedRect: rect, xRadius: 1.5, yRadius: 1.5).fill()
+      }
+      return true
+    }
+    image.isTemplate = true
+    image.accessibilityDescription = "Tiler"
+    return image
+  }
+
+  func applicationDidBecomeActive(_ notification: Notification) {
+    controller.refreshLogin()
+    controller.refresh()
   }
 
   @objc private func refresh() {
@@ -44,12 +74,16 @@ final class TilerApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowD
 
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool
   {
-    openSettings()
-    return true
+    if let button = status.button {
+      status.menu?.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.maxY), in: button)
+    }
+    return false
   }
 
   @objc private func openSettings() {
-    controller.showSettings(true)
+    controller.refreshLogin()
+    controller.refresh()
+    controller.editing = controller.active
     if settings == nil {
       let view = NSHostingController(rootView: SettingsView(controller: controller))
       let window = NSWindow(contentViewController: view)
@@ -69,12 +103,13 @@ final class TilerApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowD
   }
 
   func windowWillClose(_ notification: Notification) {
-    controller.showSettings(false)
+    controller.cancelRecording()
     NSApp.hide(nil)
   }
 
   func menuNeedsUpdate(_ menu: NSMenu) {
     controller.refresh()
+    controller.refreshLogin()
     menu.removeAllItems()
     menu.autoenablesItems = false
     func item(_ title: String, _ selector: Selector? = nil) -> NSMenuItem {
@@ -101,12 +136,19 @@ final class TilerApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowD
         menu.addItem(.separator())
       }
     } else if !controller.trusted {
-      _ = item("Allow Accessibility…", #selector(openSettings))
+      _ = item("Allow Accessibility…", #selector(requestAccess))
+      _ = item("Repair Accessibility…", #selector(repairAccess))
     } else if controller.magnetRunning {
-      _ = item("Waiting for Magnet to quit")
+      _ = item("Quit Magnet to enable Tiler", #selector(quitMagnet))
+    }
+    if !controller.conflicts.isEmpty {
+      _ = item("Review shortcut conflicts…", #selector(openSettings))
     }
     if let message = controller.message { _ = item(message) }
-    _ = item(controller.paused ? "Resume shortcuts" : "Pause shortcuts", #selector(togglePause))
+    if controller.trusted && !controller.magnetRunning {
+      _ = item(controller.paused ? "Resume shortcuts" : "Pause shortcuts", #selector(togglePause))
+    }
+    _ = item("Open at Login", #selector(toggleLogin)).state = controller.login ? .on : .off
     _ = item("Settings…", #selector(openSettings))
     _ = item("Quit Tiler", #selector(quit))
   }
@@ -119,5 +161,9 @@ final class TilerApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowD
   }
 
   @objc private func togglePause() { controller.paused.toggle() }
+  @objc private func toggleLogin() { controller.setLogin(!controller.login) }
+  @objc private func requestAccess() { controller.requestAccess() }
+  @objc private func repairAccess() { controller.repairAccess() }
+  @objc private func quitMagnet() { controller.quitMagnet() }
   @objc private func quit() { NSApp.terminate(nil) }
 }

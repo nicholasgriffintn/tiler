@@ -1,0 +1,130 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 77;
+	objects = {
+		100000000000000000000001 /* Project */ = {
+			isa = PBXProject;
+			attributes = { BuildIndependentTargetsInParallel = YES; };
+			buildConfigurationList = 100000000000000000000002;
+			compatibilityVersion = "Xcode 16.0";
+			developmentRegion = en;
+			knownRegions = (en, Base);
+			mainGroup = 100000000000000000000003;
+			productRefGroup = 100000000000000000000004;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (100000000000000000000005 /* Tiler */);
+		};
+		100000000000000000000002 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (100000000000000000000006 /* Release */);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		100000000000000000000003 = {
+			isa = PBXGroup;
+			children = (
+				100000000000000000000007 /* Sources */,
+				100000000000000000000008 /* Info.plist */,
+				100000000000000000000009 /* Tiler.icns */,
+				100000000000000000000004 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		100000000000000000000004 /* Products */ = {
+			isa = PBXGroup;
+			children = (100000000000000000000010 /* Tiler.app */);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		100000000000000000000005 /* Tiler */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 100000000000000000000011;
+			buildPhases = (
+				100000000000000000000012 /* Sources */,
+				100000000000000000000013 /* Resources */,
+			);
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (100000000000000000000007 /* Sources */);
+			name = Tiler;
+			productName = Tiler;
+			productReference = 100000000000000000000010 /* Tiler.app */;
+			productType = "com.apple.product-type.application";
+		};
+		100000000000000000000006 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_TREAT_WARNINGS_AS_ERRORS = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		100000000000000000000007 /* Sources */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		100000000000000000000008 /* Info.plist */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.xml;
+			path = Info.plist;
+			sourceTree = "<group>";
+		};
+		100000000000000000000009 /* Tiler.icns */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = image.icns;
+			path = Tiler.icns;
+			sourceTree = "<group>";
+		};
+		100000000000000000000010 /* Tiler.app */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			path = Tiler.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		100000000000000000000011 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (100000000000000000000014 /* Release */);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		100000000000000000000012 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		100000000000000000000013 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (100000000000000000000015 /* Tiler.icns in Resources */);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		100000000000000000000014 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				INFOPLIST_FILE = Info.plist;
+				INSTALL_PATH = "$(LOCAL_APPS_DIR)";
+				PRODUCT_BUNDLE_IDENTIFIER = local.nicholasgriffin.Tiler;
+				PRODUCT_NAME = Tiler;
+			};
+			name = Release;
+		};
+		100000000000000000000015 /* Tiler.icns in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = 100000000000000000000009 /* Tiler.icns */;
+		};
+	};
+	rootObject = 100000000000000000000001 /* Project */;
+}
